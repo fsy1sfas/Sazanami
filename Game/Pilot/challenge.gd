@@ -64,7 +64,7 @@ class Gate extends Control:
 		draw_set_transform((size-Vector2(1920,1080)*sf)*.5,0.,Vector2.ONE*sf)
 		if app.waiting:
 			box(72,64,456,154,.84)
-			txt(101,112,"影子挑战    /    涟湖环线",25,AQUA)
+			txt(101,112,"影子挑战    /    "+game.MODELS[game.car_id]+"   vs   FXX K",23,AQUA)
 			txt(98,185,MARK,62,Color.WHITE,true)
 			if game.best>0.:txt(75,262,"个人最佳    "+game.dash.clock_text(game.best),24)
 			box(541,925,838,94,.85)
@@ -113,7 +113,7 @@ func _ready():
 func setup():
 	g=load("res://main.tscn").instantiate()
 	add_child(g)
-	g.dir="user://"+("GhostTest/" if test else "GhostDuel/")
+	g.dir="user://"+("GhostTest/" if test or g.is_test else "GhostDuel/")
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(g.dir))
 	var cfg=ConfigFile.new()
 	if cfg.load(g.dir+"profile.cfg")!=OK:
@@ -129,7 +129,8 @@ func setup():
 	g.ambience.set_quality(g.quality)
 	g.world.adjust(g.quality)
 	g.camera.rig=0
-	g.set_color(clampi(cfg.get_value("play","paint",0),0,4))
+	g.forced_car=g.car_id
+	g.set_color(g.palette)
 	var sky=clampi(cfg.get_value("play","light",0),0,2)
 	if sky:g.set_light(sky)
 	actor=load("res://vehicle.gd").new()
@@ -240,6 +241,7 @@ func _process(dt):
 	timer+=dt
 	hud.queue_redraw()
 	if test and DisplayServer.get_name()!="headless":
+		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("user://Reports"))
 		if timer>1. and out=="":
 			get_window().get_texture().get_image().save_png("user://Reports/grid.png")
 			out="start"

@@ -1,6 +1,8 @@
 extends Node
 var voices={}
 var engines=[]
+var kind=0
+var release_wait=.0
 var master=1.
 var music=true
 var last_shift=0
@@ -22,12 +24,32 @@ func player(file:String,repeat:bool)->AudioStreamPlayer:
 	if repeat:a.play()
 	return a
 
-func _ready():
+func attach_bank():
 	for mode in ["off","on"]:
 		var arr=[]
 		for r in RPMS:
-			arr.append(player("v12_"+mode+"_"+str(int(r)),true))
+			arr.append(player(("v8_" if kind else "v12_")+mode+"_"+str(int(r)),true))
 		engines.append(arr)
+
+func set_engine(index):
+	if kind==index:return
+	for bank in engines:
+		for a in bank:
+			a.stop()
+			voices.erase(a.name)
+			remove_child(a)
+			a.queue_free()
+	engines.clear()
+	voices.bypass.stop()
+	kind=index
+	release_wait=.0
+	load_level=.0
+	cur_rpm=1450.
+	attach_bank()
+
+func _ready():
+	attach_bank()
+	player("bypass",false)
 	for n in ["score","wind","road","skid"]:player(n,true)
 	for n in ["go","tick","scrape","shift","hit"]:player(n,false)
 	var limiter=AudioEffectLimiter.new()
@@ -48,6 +70,10 @@ func change(name,amp,pitch=1.):
 	a.pitch_scale=pitch
 
 func update(dt,rpm,torque,speed,slip,in_menu,suspended,interior,boost):
+	release_wait=maxf(0.,release_wait-dt)
+	if kind==1 and not suspended and not in_menu and load_level>.71 and torque<.61 and speed>22. and release_wait<=0.:
+		fx("bypass",.29,clampf(rpm/7000.,.86,1.22))
+		release_wait=.58
 	var f=1.-exp(-dt*12.)
 	load_level=lerpf(load_level,torque,f)
 	cur_rpm=lerpf(cur_rpm,clampf(rpm,1150.,9590.),1.-exp(-dt*24.))

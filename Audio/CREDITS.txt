@@ -1,5 +1,7 @@
 《涟湖》音频说明
 
+P1 的 v8_*.ogg 和 bypass.ogg 使用本项目 p1_v8.py 原创程序合成，未使用实车录音。
+
 原创配乐《湖光》与音效
 score.ogg、road.ogg、wind.ogg、skid.ogg、shift.ogg、hit.ogg、scrape.ogg、tick.ogg、go.ogg 均为本项目原创程序合成，未使用商业录音或其他游戏素材。
 

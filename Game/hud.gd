@@ -108,11 +108,21 @@ func menu():
 	shade(0,0,1920,158,Color(.012,.023,.038,.27),Color(.012,.023,.038,0),true)
 	brand(87,89)
 	text_at("01   /   湖岸公路",1829,84,22,WHITE,bold,1.,.6)
-	text_at("FERRARI",88,321,34,WHITE,fast,0,.34)
-	text_at("FXX K",76,447,136,WHITE,black,0,.25)
-	slant(90,472,73,5,RED,3)
-	text_at("6.3 L    /    V12   +   HY-KERS     /    7 SPEED",88,523,21,Color("e0e2e6"),smallcap)
-	var colors=game.PAINTS
+	var accent=Color("ff8e28") if game.car_id else RED
+	slant(86,153,503,77,Color(.018,.029,.039,.82),12)
+	for i in 2:
+		var px=98+188*i
+		if game.car_id==i:slant(px,161,179,61,accent,10)
+		text_at(game.MODELS[i],px+94,202,29,WHITE if game.car_id==i else SUB,fast,.5,.29)
+		hitboxes["car"+str(i)]=Rect2(px,157,183,69)
+	keycap("V",483,201,WHITE)
+	text_at("换车",529,202,20,WHITE,bold)
+	hitboxes["swap"]=Rect2(474,158,116,72)
+	text_at(game.MAKES[game.car_id],88,321,34,WHITE,fast,0,.34)
+	text_at(game.MODELS[game.car_id],76,447,136,WHITE,black,0,.25)
+	slant(90,472,73,5,accent,3)
+	text_at("3.8 L    /    V8 TWIN TURBO   +   IPAS     /    7 SPEED" if game.car_id else "6.3 L    /    V12   +   HY-KERS     /    7 SPEED",88,523,21,Color("e0e2e6"),smallcap)
+	var colors=game.paints()
 	for i in colors.size():
 		var x=90+i*47
 		slant(x,558,33,14,Color(colors[i]),5)
@@ -129,7 +139,7 @@ func menu():
 	keycap("A / D",541,723,Color("c9cdd1"))
 	var detail=["3.93 公里    ·    4 车    ·    "+game.LEVELS[game.diff]+"    ↑↓","3.93 公里    ·    影子车 "+("开" if game.ghost_visible else "关")+"    ↑↓","无限圈    ·    无对手    ·    单圈计时"][game.mode]
 	text_at(detail,90,798,21,Color("eceff1"),plain)
-	button_box("开始驾驶",87,838,268,"begin")
+	button_box("开始驾驶",87,838,268,"begin",accent)
 	keycap("ENTER",396,877)
 	if game.best>0.:
 		text_at("个人最佳   "+clock_text(game.best),90,948,22,WHITE,bold)
@@ -141,7 +151,7 @@ func menu():
 	action("ESC","退出",1668,1014)
 	button_box("F5   影子挑战",1151,835,296,"duel",Color("007769"))
 	button_box("F6   观看跑圈",1486,835,310,"race",Color("20313f"))
-	text_at("目标  01:05.242     /     120 Hz",1157,941,21,CYAN,bold,0,.76)
+	text_at("FXX K   /   01:05.242    ·    120 Hz",1157,941,21,CYAN,bold,0,.76)
 	hitboxes["light"]=Rect2(768,973,136,68)
 	hitboxes["help"]=Rect2(75,978,146,56)
 	hitboxes["photo"]=Rect2(236,978,141,56)
@@ -177,7 +187,7 @@ func tachometer():
 	var d=game.d
 	var start=deg_to_rad(148)
 	var span=deg_to_rad(244)
-	var fraction=clampf(d.rpm/9500.,0.,1.)
+	var fraction=clampf(d.rpm/(8500. if game.car_id else 9500.),0.,1.)
 	draw_arc(p,157.,start,start+span,96,Color(.032,.047,.055,.51),15.,true)
 	draw_arc(p,157.,start,start+span,96,Color(1,1,1,.25),7.,true)
 	draw_arc(p,157.,start+.85*span,start+span,22,Color(1,.175,.085,.75),8.,true)
@@ -191,9 +201,13 @@ func tachometer():
 	var box_color=RED if fraction>.845 else Color("efefed")
 	slant(p.x-27,p.y-97,46,37,box_color,8.)
 	text_at(("R" if d.gear<0 else str(d.gear)),p.x,p.y-68,30,DARK if fraction<=.845 else WHITE,fast,.5)
-	text_at("KERS",p.x-113,p.y+108,18,CYAN if d.deploy else WHITE,smallcap,0,.75)
+	text_at("IPAS" if game.car_id else "KERS",p.x-113,p.y+108,18,CYAN if d.deploy else WHITE,smallcap,0,.75)
 	for i in range(12):
 		slant(p.x-50+i*13,p.y+94,10,13,CYAN if (i+.5)/12<d.kers else Color(1,1,1,.26),3.)
+	if game.car_id:
+		var label="AIRBRAKE" if game.hero.airbrake else ("DRS" if d.drs else ("AERO" if game.hero.wing_amount>.80 else "P1"))
+		slant(1630,639,137,41,Color(.01,.02,.03,.69),10)
+		text_at(label,1704,668,22,ORANGE if game.hero.airbrake else CYAN,fast,.5,.44)
 	if d.deploy:text_at("DEPLOY",p.x,p.y+139,17,CYAN,fast,.5,.55)
 func road_info():
 	var d=game.d
@@ -220,10 +234,10 @@ func road_info():
 	if game.mode==1 and game.best_path.size()>0:
 		text_at(("%+.2f"%game.delta_time)+"  s",1844,125,25,CYAN if game.delta_time<=0 else ORANGE,digi,1.,.6)
 	elif game.best>0.:text_at("最佳    "+clock_text(game.best),1845,126,21,WHITE,bold,1.,.6)
-	else:text_at("涟湖    /    "+game.MODES[m],1845,126,21,WHITE,bold,1.,.63)
+	else:text_at(game.MODELS[game.car_id]+"    /    "+game.MODES[m],1845,126,21,WHITE,bold,1.,.63)
 	minimap()
 	if game.camera.rig!=3:tachometer()
-	elif game.d.deploy:text_at("KERS    %d%%"%roundi(game.d.kers*100),1823,982,24,CYAN,digi,1.,.66)
+	elif game.d.deploy:text_at(("IPAS    %d%%" if game.car_id else "KERS    %d%%")%roundi(game.d.kers*100),1823,982,24,CYAN,digi,1.,.66)
 	if game.state==game.LIGHTS:
 		var light=ceili(game.countdown)
 		for j in range(3):
@@ -231,8 +245,8 @@ func road_info():
 			draw_circle(p,20,Color(.01,.016,.02,.71))
 			draw_circle(p,13,RED if j<4-light else Color(.35,.38,.4,.71))
 		text_at(str(light),960,204,104,WHITE,fast,.5,.55)
-		if game.controller>=0:hint_text("RT  油门      LT  刹车      左摇杆  转向      RB  KERS")
-		else:hint_text("W  加速      S  刹车      A / D  转向      Shift  KERS")
+		if game.controller>=0:hint_text("RT  油门      LT  刹车      左摇杆  转向      RB  电能")
+		else:hint_text("W  加速      S  刹车      A / D  转向      Shift  电能")
 	elif game.stage_clock<.74 and m!=2:
 		text_at("GO",960,211,93,WHITE,black,.5,.55)
 	elif game.ann_timer>0.:
@@ -316,7 +330,7 @@ func help_panel():
 	brand(340,188)
 	text_at("驾驶操作",340,282,51,WHITE,bold)
 	line(342,324,1579,324,Color(WHITE,.28),1.5)
-	var controls=[["W / ↑","油门"],["S / ↓","刹车，停稳后倒车"],["A / D","转向"],["Space","手刹 / 滑移"],["Shift","释放 KERS，刹车回充"],["R","回正到路面中央"],["T","转向辅助   "+("开" if game.assist else "关")],["Tab","重新发车"],["C / Q","切换视角 / 按住回望"],["P","拍照模式，拖动旋转、滚轮变焦"],["F12 / F4","保存照片 / 打开相册"],["H / F3","隐藏界面 / 帧率"],["G / M","画质 / 音乐"],["F11 / B","全屏或窗口 / 动态模糊"],["Esc","暂停或返回"],["X / L","主菜单更换车漆 / 光照时段"]]
+	var controls=[["W / ↑","油门"],["S / ↓","刹车，停稳后倒车"],["A / D","转向"],["Space","手刹 / 滑移"],["Shift","释放电能，刹车回充"],["R","回正到路面中央"],["T","转向辅助   "+("开" if game.assist else "关")],["Tab","重新发车"],["C / Q","切换视角 / 按住回望"],["P","拍照模式，拖动旋转、滚轮变焦"],["F12 / F4","保存照片 / 打开相册"],["H / F3","隐藏界面 / 帧率"],["G / M","画质 / 音乐"],["F11 / B","全屏或窗口 / 动态模糊"],["Esc","暂停或返回"],["V / X / L","切换车辆 / 车漆 / 光照时段"]]
 	for i in controls.size():
 		var x=343+646*floori(i/8.)
 		var y=381+62*(i%8)
@@ -332,6 +346,9 @@ func click(pt):
 		if not hitboxes[id].has_point(pt):continue
 		match id:
 			"begin","retry":game.begin()
+			"car0":game.select_car(0)
+			"car1":game.select_car(1)
+			"swap":game.select_car(game.car_id+1)
 			"duel":game.open_run("challenge")
 			"race":game.open_run("race")
 			"resume":game.pause_game()

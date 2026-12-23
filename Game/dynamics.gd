@@ -2,6 +2,10 @@ extends RefCounted
 # Frenet-frame planar dynamics. +x is to the road's right. The bank and vertical
 # profile are sampled separately. All internal units are metres, seconds, radians.
 var tr
+var kind=0
+var drs=false
+# Separate game balance for the road car. Both models use the same track and clock.
+const P1_GEARS=[0.,28.6,41.08,53.85,67.7,80.36,93.9,107.7]
 var s=0.
 var x=-2.18
 var v=0.
@@ -38,6 +42,7 @@ func _init(track):
 	tr=track
 
 func reset(pos=0.,side=-2.18):
+	drs=false
 	s=pos
 	x=side
 	v=0.
@@ -68,6 +73,7 @@ func reset(pos=0.,side=-2.18):
 	reverse_wait=.0
 
 func relocate():
+	drs=false
 	x=0.
 	v=maxf(0.,minf(17.,v*.61))
 	heading=0.
@@ -112,16 +118,20 @@ func step(dt:float,gas:float,stop:float,turn:float,hand:bool,boost:bool):
 	if speed<.47 and stop>.55 and gas<.05:reverse_wait+=dt
 	elif stop<.3 or gas>.1:reverse_wait=.0
 	var reverse=(reverse_wait>.28 or v<-.13) and stop>.25 and gas<.1
-	var traction=11.3+.0011*v*v
+	var p1=kind==1
+	var ratios=P1_GEARS if p1 else RED
+	var traction=(10.85+.00095*v*v) if p1 else (11.3+.0011*v*v)
 	var aero=.00056*v*v
 	var rolling=.34+.007*speed
-	var power=478.
+	var power=437. if p1 else 478.
 	deploy=boost and throttle>.34 and kers>.004 and v>4. and not hand and brake<.12
 	if deploy:
 		kers=maxf(0.,kers-dt*.099)
-		power=601.
+		power=558. if p1 else 601.
 	else:
 		kers=minf(1.,kers+dt*(.005+.117*brake+.010*(1.-throttle))*minf(speed*.06,1.))
+	drs=p1 and speed>42. and throttle>.82 and absf(turn)<.19 and absf(curve)<.0029 and brake<.035 and not hand
+	if p1:aero=(.000466 if drs else (.00063 if brake>.12 and speed>25. else .000527))*v*v
 	var target_ax=0.
 	if reverse:
 		gear=-1
@@ -130,13 +140,13 @@ func step(dt:float,gas:float,stop:float,turn:float,hand:bool,boost:bool):
 		target_ax=(10.2*throttle+1.25)
 	else:
 		if gear<1:gear=1
-		var load_k=clampf(speed/RED[gear],0.,1.)
+		var load_k=clampf(speed/ratios[gear],0.,1.)
 		if shift_time<=0.:
 			if gear<7 and load_k>.985:
 				gear+=1
 				shift_time=.093
 				shifting=true
-			elif gear>1 and speed<RED[gear-1]*.765:
+			elif gear>1 and speed<ratios[gear-1]*.765:
 				gear-=1
 				shift_time=.079
 				shifting=true
@@ -155,15 +165,16 @@ func step(dt:float,gas:float,stop:float,turn:float,hand:bool,boost:bool):
 	top_speed=maxf(top_speed,v)
 	if gear<1:rpm=lerpf(rpm,1550.+speed*353.,1.-exp(-dt*12.))
 	else:
-		var new_rpm=maxf(1410.+throttle*clampf(1.-speed/17.,0.,1.)*3430.,v/RED[gear]*9320.)
+		var new_rpm=maxf(1410.+throttle*clampf(1.-speed/17.,0.,1.)*3430.,v/ratios[gear]*(8390. if p1 else 9320.))
 		if shift_time>.015:new_rpm*=.934
-		rpm=lerpf(rpm,clampf(new_rpm,1280.,9500.),1.-exp(-dt*17.))
+		rpm=lerpf(rpm,clampf(new_rpm,1280.,8500. if p1 else 9500.),1.-exp(-dt*17.))
 	# Tyre circle and steer rack. Velocity heads into the bend before the body
 	# catches up. Releasing the handbrake lets rear grip bleed the slip away.
 	var response=9.7 if absf(turn)>.08 else 13.2
+	if p1:response*=1.08
 	if signf(turn)*signf(steer)<0.:response=15.7
 	steer=lerpf(steer,turn,1.-exp(-dt*response))
-	var grip=13.15+.00146*speed*speed
+	var grip=(12.94+(.00121 if drs else .00140)*speed*speed) if p1 else (13.15+.00146*speed*speed)
 	grip*=1.-.235*brake-.17*float(absf(x)>5.72)
 	var cap=clampf(grip/maxf(speed,4.),0.,1.07)
 	var steer_gain=minf(.86+speed*.0047,speed*.119)
@@ -197,7 +208,7 @@ func step(dt:float,gas:float,stop:float,turn:float,hand:bool,boost:bool):
 	slip_angle=lerpf(slip_angle,drift_target,1.-exp(-dt*6.6))
 	s+=ds*dt
 	x+=dx*dt
-	wheel=lerpf(wheel,clampf(atan2(command*2.65,maxf(speed,2.1))*(1. if v>=0. else -1.)-slip_angle*.71,-.52,.52),1.-exp(-dt*13.))
+	wheel=lerpf(wheel,clampf(atan2(command*(2.67 if p1 else 2.65),maxf(speed,2.1))*(1. if v>=0. else -1.)-slip_angle*.71,-.52,.52),1.-exp(-dt*13.))
 	lat=lerpf(lat,yaw*v,1.-exp(-dt*7.))
 	var stress=absf(desired)/maxf(.04,cap)
 	var amount=clampf((stress-.85)*2.45+.19*brake,0.,1.)

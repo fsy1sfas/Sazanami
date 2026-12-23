@@ -181,12 +181,14 @@ func launch():
 	if seq.size()!=frames*WIDTH or Engine.physics_ticks_per_second!=RATE:fail("输入记录或物理步长不匹配。");return
 	var main=load("res://main.tscn")
 	game=main.instantiate()
+	game.forced_car=0
 	add_child(game)
 	game.set_process_input(false)
 	game.dir="user://AutoPilot/"+event+"/"
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(game.dir))
 	game.config=ConfigFile.new()
 	game.config.load(game.dir+"profile.cfg")
+	game.set_color(0)
 	game.mode=int(data.mode)
 	game.diff=int(data.level)
 	game.assist=bool(data.assist)

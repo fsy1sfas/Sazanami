@@ -15,7 +15,8 @@ Changes by the 涟湖 project: selected acceleration segments, filtered noise, a
 
 
 涟湖 / SAZANAMI
-这是一款非官方本地赛车试作，车辆造型参考 Ferrari FXX K 实车资料重新建模。
+这是一款非官方本地赛车试作，车辆造型参考 Ferrari FXX K、McLaren P1 实车资料重新建模。
+P1 的 8 条 v8_*.ogg 循环及 bypass.ogg 为项目原创程序合成，生成代码见 Audio/Source/p1_v8.py。
 赛道、界面和驾驶程序为本项目制作。未使用其他赛车游戏的模型、贴图或音频。
 车辆名称与商标归相应权利人，展示不代表厂商授权或背书。
 

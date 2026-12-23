@@ -14,7 +14,17 @@ const MODES=["环湖竞速","个人计时","自由驾驶"]
 const LEVELS=["轻松","标准","挑战"]
 const CAM_NAMES=["追车","近距追车","高位追车","驾驶舱","车顶","前保险杠"]
 const PAINTS=["e00815","f2b215","f1efe6","224499","151923"]
+const P1_PAINTS=["ff7808","ffd02a","1eae9f","f0f1ed","464958"]
+const MODELS=["FXX K","P1"]
+const MAKES=["FERRARI","McLAREN"]
 const FINISH_S=26.
+var car_id=0
+var forced_car=-1
+
+func paints():return P1_PAINTS if car_id==1 else PAINTS
+func paint_key():return "paint_p1" if car_id==1 else "paint"
+func ghost_path():return dir+("best_p1.ghost" if car_id==1 else "best.ghost")
+
 var world
 var tr
 var d
@@ -108,6 +118,7 @@ func _exit_tree():
 		while AudioServer.get_bus_effect_count(0)>0:AudioServer.remove_bus_effect(0,0)
 
 func _ready():
+	if DisplayServer.get_name()!="headless":DisplayServer.window_set_title("涟湖   /   SAZANAMI")
 	for a in OS.get_cmdline_user_args():
 		if a=="--road-test":is_test=true
 		if a=="--muted":mute=true
@@ -116,7 +127,12 @@ func _ready():
 		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(dir))
 	config.load(dir+"profile.cfg")
 	diff=clampi(config.get_value("play","diff",1),0,2)
-	palette=clampi(config.get_value("play","paint",0),0,PAINTS.size()-1)
+	car_id=clampi(config.get_value("play","car",0),0,1)
+	if OS.get_cmdline_user_args().has("--p1") and not Engine.has_meta("p1_boot"):
+		car_id=1
+		Engine.set_meta("p1_boot",true)
+	if forced_car>=0:car_id=forced_car
+	palette=clampi(config.get_value("play",paint_key(),0),0,paints().size()-1)
 	quality=clampi(config.get_value("play","quality",2),0,2)
 	assist=config.get_value("play","assist",true)
 	if is_test:
@@ -130,6 +146,7 @@ func _ready():
 	tr=Loop.new()
 	end_s=tr.length+FINISH_S
 	d=Driver.new(tr)
+	d.kind=car_id
 	d.assist=assist
 	camera=Rig.new()
 	camera.tr=tr
@@ -147,12 +164,7 @@ func _ready():
 	current_season=clampi(config.get_value("play","light",0),0,2) if not is_test else 0
 	blur_enabled=config.get_value("play","blur",true)
 	if current_season!=0:ambience.set_sky(current_season,world.material("Asphalt"))
-	hero=Vehicle.new()
-	add_child(hero)
-	hero.build(Color(PAINTS[palette]))
-	cabin=load("res://inside.gd").new()
-	hero.add_child(cabin)
-	cabin.visible=false
+	build_car()
 	for i in 3:
 		var car=Vehicle.new()
 		add_child(car)
@@ -162,6 +174,7 @@ func _ready():
 		rivals.append(other)
 		car.visible=false
 	audio=Mix.new()
+	audio.kind=car_id
 	add_child(audio)
 	audio.music=config.get_value("play","music",true)
 	if mute:audio.master=0.
@@ -225,15 +238,45 @@ func setup_smoke():
 		p.emitting=false
 		smoke.append(p)
 
+func build_car():
+	hero=Vehicle.new()
+	add_child(hero)
+	hero.build(Color(paints()[palette]),true,car_id)
+	cabin=load("res://inside.gd").new()
+	cabin.kind=car_id
+	hero.add_child(cabin)
+	cabin.visible=false
+
+func select_car(index):
+	if state!=HOME or forced_car>=0:return
+	var next=posmod(index,2)
+	if next==car_id:return
+	save_options()
+	smoke.clear()
+	hero.visible=false
+	hero.queue_free()
+	if ghost_car:
+		ghost_car.queue_free()
+		ghost_car=null
+	car_id=next
+	palette=clampi(config.get_value("play",paint_key(),0),0,paints().size()-1)
+	d.kind=car_id
+	build_car()
+	setup_smoke()
+	audio.set_engine(car_id)
+	save_options()
+	go_home()
+	audio.fx("tick",.23,1.09 if car_id else .91)
+	print("GARAGE ",MODELS[car_id]," paint ",palette," records ",record_key())
+
 func set_color(n):
-	palette=posmod(n,PAINTS.size())
-	for i in hero.body.mesh.get_surface_count():
-		var m=hero.body.mesh.surface_get_material(i)
-		if m and m.resource_name=="Rosso":hero.body.get_surface_override_material(i).albedo_color=Color(PAINTS[palette])
+	palette=posmod(n,paints().size())
+	hero.repaint(Color(paints()[palette]))
 	save_options()
 
 func save_options():
-	config.set_value("play","paint",palette)
+	config.set_value("play",paint_key(),palette)
+	config.set_value("play","car",car_id)
 	config.set_value("play","light",current_season)
 	config.set_value("play","blur",blur_enabled)
 	config.set_value("play","quality",quality)
@@ -243,7 +286,9 @@ func save_options():
 	config.set_value("play","assist",assist)
 	config.save(dir+"profile.cfg")
 
-func record_key():return "tt" if mode==1 else ("race_"+str(diff) if mode==0 else "lap")
+func record_key():
+	var base="tt" if mode==1 else ("race_"+str(diff) if mode==0 else "lap")
+	return "p1_"+base if car_id==1 else base
 func get_record():
 	best=config.get_value("record",record_key(),0.)
 	return best
@@ -261,7 +306,9 @@ func go_home():
 	hud_on=true
 	d.reset(initial_s,0.)
 	hero.transform=d.pose()
-	hero.drive(.32,0.,-.112,false,0.,0.)
+	hero.wing_preview=car_id==1
+	hero.drs=false
+	hero.drive(.8,0.,-.112,false,0.,0.)
 	for r in rivals:r.model.visible=false
 	for p in smoke:p.emitting=false
 	if ghost_car:ghost_car.visible=false
@@ -281,6 +328,7 @@ func set_light(index):
 func open_run(which):
 	if state!=HOME:return
 	if which not in ["race","challenge"]:return
+	save_options()
 	get_tree().call_deferred("change_scene_to_file","res://"+which+".tscn")
 
 func cycle_mode(difference):
@@ -289,6 +337,9 @@ func cycle_mode(difference):
 	audio.fx("tick",.145,1.33)
 
 func begin():
+	hero.wing_preview=false
+	hero.drs=false
+	hero.animate_wing(1.,0.,false)
 	state=LIGHTS if mode!=2 else RUN
 	stage_clock=0.
 	show_help=false
@@ -328,7 +379,7 @@ func begin():
 	print("START ",mode,"  target ",end_s,"  record ",best)
 
 func load_ghost():
-	var file=dir+"best.ghost"
+	var file=ghost_path()
 	if not FileAccess.file_exists(file):return
 	var f=FileAccess.open(file,FileAccess.READ)
 	if f.get_32()!=0x535a3130:return
@@ -341,7 +392,7 @@ func load_ghost():
 	if not ghost_car:
 		ghost_car=Vehicle.new()
 		add_child(ghost_car)
-		ghost_car.build(Color("50d7dd"),false)
+		ghost_car.build(Color("50d7dd"),false,car_id)
 		for node in ghost_car.model.get_children():
 			if not node is MeshInstance3D:continue
 			node.cast_shadow=GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -350,7 +401,7 @@ func load_ghost():
 
 func save_ghost():
 	if drive_path.size()<12 or drive_path.size()>24000:return
-	var f=FileAccess.open(dir+"best.ghost",FileAccess.WRITE)
+	var f=FileAccess.open(ghost_path(),FileAccess.WRITE)
 	if not f:return
 	f.store_32(0x535a3130)
 	f.store_32(drive_path.size())
@@ -472,7 +523,7 @@ func _input(e):
 	var key=0
 	if e is InputEventKey and e.pressed and not e.echo:key=e.keycode
 	if e is InputEventJoypadButton and e.pressed:
-		key={JOY_BUTTON_A:KEY_ENTER,JOY_BUTTON_B:KEY_ESCAPE,JOY_BUTTON_X:KEY_C,JOY_BUTTON_Y:KEY_R,JOY_BUTTON_START:KEY_ESCAPE,JOY_BUTTON_DPAD_LEFT:KEY_LEFT,JOY_BUTTON_DPAD_RIGHT:KEY_RIGHT,JOY_BUTTON_DPAD_UP:KEY_UP,JOY_BUTTON_DPAD_DOWN:KEY_DOWN,JOY_BUTTON_BACK:KEY_P}.get(e.button_index,0)
+		key={JOY_BUTTON_A:KEY_ENTER,JOY_BUTTON_B:KEY_ESCAPE,JOY_BUTTON_X:KEY_C,JOY_BUTTON_Y:KEY_R,JOY_BUTTON_START:KEY_ESCAPE,JOY_BUTTON_RIGHT_SHOULDER:KEY_V,JOY_BUTTON_DPAD_LEFT:KEY_LEFT,JOY_BUTTON_DPAD_RIGHT:KEY_RIGHT,JOY_BUTTON_DPAD_UP:KEY_UP,JOY_BUTTON_DPAD_DOWN:KEY_DOWN,JOY_BUTTON_BACK:KEY_P}.get(e.button_index,0)
 	if key==0:return
 	match key:
 		KEY_F11:
@@ -536,6 +587,7 @@ func _input(e):
 			KEY_RIGHT,KEY_D:cycle_mode(1)
 			KEY_F5:open_run("challenge")
 			KEY_F6:open_run("race")
+			KEY_V,KEY_F2:select_car(car_id+1)
 			KEY_X:set_color(palette+1)
 			KEY_UP,KEY_DOWN:
 				if mode==0:diff=posmod(diff+(1 if key==KEY_UP else -1),3);save_options();get_record()
@@ -646,6 +698,7 @@ func _process(dt):
 	elif state!=PAUSED:
 		hero.transform=d.pose()
 		var braking=d.brake>.1 or d.slide>.21 or state==FINISH
+		hero.drs=d.drs
 		hero.drive(dt,d.v,d.wheel,braking,clampf(d.lat*.00137,-.026,.026),clampf(d.ax*.00168,-.026,.019))
 		if mode==0:
 			for o in rivals:o.show_at(dt,d.s)
