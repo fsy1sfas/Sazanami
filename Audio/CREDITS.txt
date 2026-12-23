@@ -1,0 +1,14 @@
+《涟湖》音频说明
+
+原创配乐《湖光》与音效
+score.ogg、road.ogg、wind.ogg、skid.ogg、shift.ogg、hit.ogg、scrape.ogg、tick.ogg、go.ogg 均为本项目原创程序合成，未使用商业录音或其他游戏素材。
+
+引擎声音授权及署名 / Engine sound credits
+All eight v12_on_*.ogg and v12_off_*.ogg sound files are adaptations of “Ferrari 312PB (1972).ogg” by Edvvc, recorded at the 2010 Goodwood Festival of Speed.
+Original / 原始录音
+https://commons.wikimedia.org/wiki/File:Ferrari_312PB_(1972).ogg
+License for the recording and these eight adaptations / 原录音及八条衍生声浪均采用
+Creative Commons Attribution-ShareAlike 3.0 Unported (CC BY-SA 3.0)
+https://creativecommons.org/licenses/by-sa/3.0/
+Changes by the 涟湖 project: selected acceleration segments, filtered noise, analysed and remapped pitch, overlapped grains, layered synthesized combustion pulses, drivetrain and airflow, and crossfaded loop seams. No endorsement is implied.
+这八条为混合设计声浪，原始采样来自 Ferrari 312PB 水平对置十二缸赛车，并非 FXX K 实录。修改或转发这些音频请保留署名、注明改动，按上述相同许可共享该音频。

@@ -1,0 +1,42 @@
+{
+  "car_contact_frames": 0,
+  "date": "2026-12-23T22:36:15",
+  "event": "race",
+  "hz": 120,
+  "impact_frames": 0,
+  "input_frames": 7829,
+  "laps": [
+    65.2416666666647
+  ],
+  "level": 1,
+  "max_kmh": 308.146472786952,
+  "max_reference_error": 0.000000000000502292651916036,
+  "min_car_rule_margin_m": 0.164379880967749,
+  "min_rail_rule_margin_m": 0.183236634624421,
+  "mode": 0,
+  "overtakes": [
+    [
+      195,
+      14.9978024142781,
+      3
+    ],
+    [
+      371,
+      55.9738621453581,
+      2
+    ],
+    [
+      489,
+      97.603609539817,
+      1
+    ]
+  ],
+  "pass": true,
+  "rank": 1,
+  "standing_distance": 3959.0244140625,
+  "total_boost_frames": 2528,
+  "total_braking_frames": 876,
+  "track_length": 3933.0244140625,
+  "wall_scrape_frames": 0,
+  "wall_strikes": 0
+}
